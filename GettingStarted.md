@@ -74,13 +74,13 @@ kubectl create secret generic oci-config \
 <a name="auth-instance-principal"></a>
 ### Instance Principal
 Instance principal would work only on OKE cluster.
-Access should be granted using Access Policies(See [Access Policies](#access-polices) section).
+Access should be granted using Access Policies (see [Access Policies](#access-policies)).
 
 <a name="auth-workload-identity"></a>
 ### Workload Identity
 Workload Identity works only in OKE Enhanced clusters.
 
-Access should be granted using Access Policies(See [Access Policies for Workloads](#access-policies-workloads) section).
+Access should be granted using Access Policies (see [Access Policies for Workloads](#access-policies-workload)).
 
 Workload Identity uses a Resource Principal auth, which requires settings a couple of ENV variables on the provider pod, including the region where the cluster is deployed. To achieve this, make sure to specify the `provider.oci.auth.types.workload.resourcePrincipalVersion=<version>` and `provider.oci.auth.types.workload.resourcePrincipalRegion=<region>` parameters in the `values.yaml` for the Helm chart deployment, or as inline parameters.
 
@@ -117,9 +117,31 @@ It involves two steps
 <a name="access-policies-workload"></a>
 ### Access Policies for Workloads
 
-With Workload Identity authentication, only a policy is required, which defines the kubernetes workload the policy works for:
+Grant access to the application that mounts the secrets. The namespace and service
+account in this IAM policy identify the **application pod**, not the provider or
+CSI driver installed in `kube-system`:
 
-`allow any-user to use secret-family in compartment <compartment-name> where ALL {request.principal.type='workload', request.principal.namespace ='<namespace>', request.principal.service_account = 'oci-secrets-store-csi-driver-provider-sa', request.principal.cluster_id = 'ocid1.cluster.oc1....'}`
+```text
+allow any-user to use secret-family in compartment <compartment-name> where ALL {
+  request.principal.type = 'workload',
+  request.principal.namespace = '<application-namespace>',
+  request.principal.service_account = '<application-service-account>',
+  request.principal.cluster_id = '<cluster-ocid>'
+}
+```
+
+For the [workload example](./deploy/example/workload/), use namespace `workload`
+and service account `workload-sa`, matching the application's
+`spec.template.spec.serviceAccountName`. Create the namespace and service account
+from `workload.serviceaccount.yaml` before deploying the application, and keep the
+SecretProviderClass in the application's namespace.
+
+If mounting fails with `NotAuthorizedOrNotFound`, check that the policy matches
+the application's namespace, service account and cluster OCID, and that the
+secret name, vault OCID, compartment and provider region are correct. A token for
+the provider's own service account does not verify the application's IAM access.
+For cross-tenancy access, also verify the matching policies in both tenancies;
+changing the application's local policy alone may be insufficient.
 
 <a name="deployment"></a>
 ### Deployment
@@ -142,15 +164,68 @@ helm upgrade --install  oci-provider -n kube-system charts/oci-secrets-store-csi
 ```
 Default values are provided in `charts/oci-secrets-store-csi-driver-provider/values.yaml` file, can be overridden as per the requirement.
 
+### Container registry
+
+Published provider images are hosted in GitHub Container Registry at
+`ghcr.io/oracle/oci-secrets-store-csi-driver-provider`. See the
+[package page](https://github.com/oracle/oci-secrets-store-csi-driver-provider/pkgs/container/oci-secrets-store-csi-driver-provider)
+for available release tags and pull commands. Use the fully qualified repository
+name; the image is not hosted on Docker Hub or `container-registry.oracle.com`.
+
+To select a different published release or a custom build, set
+`provider.image.repository` and `provider.image.tag` in your Helm values. For
+deployment using YAML, set the `image` field in `deploy/provider.daemonset.yaml`.
+A local source build includes changes from your checkout only after you build,
+push and select that image. The source chart's `appVersion` and the deployment
+YAML can refer to an upcoming release; verify that tag is published before
+installing, or override it with your custom build's tag.
+
+### Provider resources and scheduling
+
+The provider requests `50m` CPU and permits bursts up to `250m` by default. Both
+memory request and limit are `100Mi`. Tune `provider.resources` for your workload,
+especially when many pods mount secrets or rotate them concurrently. Monitor CPU
+throttling and mount latency when choosing a CPU limit.
+
+Configure provider tolerations and an existing PriorityClass with values such as:
+
+```yaml
+provider:
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: secrets
+      effect: NoSchedule
+  priorityClassName: secrets-provider
+
+# The bundled CSI driver has its own scheduling settings.
+secrets-store-csi-driver:
+  linux:
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: secrets
+        effect: NoSchedule
+    priorityClassName: secrets-provider
+```
+
+Create the `secrets-provider` PriorityClass before using this example. Both the
+provider and CSI driver must run on each node where applications mount secrets.
+By default, the provider has no custom tolerations or priority class. When using
+the deployment YAML directly, configure `tolerations`, `priorityClassName` and
+container `resources` in that manifest instead.
+
 <a name="yaml-deployment"></a>
 ### Deployment using yamls
 * Deploy [Driver manifests](https://secrets-store-csi-driver.sigs.k8s.io/getting-started/installation.html#alternatively-deployment-using-yamls)
+* Set the provider image tag and `OCI_RESOURCE_PRINCIPAL_REGION` in
+  `deploy/provider.daemonset.yaml` for your release and cluster region.
 * Deploy Provider
    ```
    kubectl apply -f deploy/provider.daemonset.yaml
    kubectl apply -f deploy/provider.serviceaccount.yaml
 
-   # if user authentication principal is required
+   # Required for user principal or workload identity authentication
    kubectl apply -f deploy/provider.roles.yaml
    ```
 <a name="provider-verification"></a>
@@ -197,7 +272,7 @@ spec:
       - name: secret2
         versionNumber: 1           # Version of the secret
         fileName: app1-db-password # Secret will be mounted with this name instead of secret name
-    authType: instance             # possible values are: user, instance
+    authType: instance             # possible values are: user, instance, workload
     authSecretName: oci-config  # required only for user authType
     vaultId: ocid1.vault.oc1..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     
@@ -319,12 +394,42 @@ This would enable K8S RBAC role and binding for the driver to allow operations o
 Driver provides [Auto Rotation](https://secrets-store-csi-driver.sigs.k8s.io/topics/secret-auto-rotation.html) of mounted contents and synced Kubernetes secret feature.
 It allows the driver to update mounted secrets as well as Kubernetes secrets periodically in sync with OCI Vault data at the configured rotation frequency.
 
-By default, the driver doesn't enable auto rotation feature.
-So, to enable set Helm value `secrets-store-csi-driver.enableSecretRotation` to `true`.
+The CSI driver controls refresh; the provider has no `refreshInterval` setting.
+Rotation is disabled by default. Enable it and choose the polling interval with
+the driver's Helm values. For example, save the following as `rotation-values.yaml`:
 
-The default rotation frequency is 2 minutes. To use custom value, set Helm value `secrets-store-csi-driver.rotationPollInterval` to some permitted value.
+```yaml
+secrets-store-csi-driver:
+  enableSecretRotation: true
+  rotationPollInterval: 2m
+  # Enable only if your SecretProviderClass also defines secretObjects.
+  syncSecret:
+    enabled: true
+```
 
-For driver official [documentation](https://secrets-store-csi-driver.sigs.k8s.io/getting-started/installation.html#optional-values).
+```shell
+helm upgrade --install oci-provider oci-provider/oci-secrets-store-csi-driver-provider \
+  --namespace kube-system --reuse-values -f rotation-values.yaml
+```
+
+For an existing installation, `--reuse-values` preserves its provider settings,
+including the region and image overrides. For a new installation, also supply
+your provider settings. If you installed the CSI driver separately, configure
+rotation on that installation instead of installing a second driver.
+
+The default polling interval in this chart is `2m`; durations such as `30s` or
+`5m` can be selected to suit your refresh and API request requirements. Use
+`stage: CURRENT` (or omit both stage and versionNumber) to follow the current
+Vault secret version. A secret pinned with `versionNumber` continues to retrieve
+that version.
+
+After publishing a new CURRENT version in Vault, verify the mounted file updates
+after a polling cycle. If Secret sync is configured, verify the Kubernetes Secret
+also updates. Applications must reread updated files; secrets consumed through
+environment variables require a pod restart. A `subPath` mount does not receive
+rotated file updates.
+
+See the driver's [auto-rotation documentation](https://secrets-store-csi-driver.sigs.k8s.io/topics/secret-auto-rotation.html).
 
 <a name="developer"></a>
 ## Developer Zone or Custom Build

@@ -10,7 +10,7 @@ BUILD_VERSION=$(GIT_TAG)-$(BUILD_DATE)
 IMAGE_REPO_NAME=oci-secrets-store-csi-driver-provider
 
 ifeq "$(IMAGE_REGISTRY)" ""
-	IMAGE_REGISTRY  ?= ghcr.io/oracle-samples
+	IMAGE_REGISTRY  ?= ghcr.io/oracle
 else
 	IMAGE_REGISTRY	?= ${IMAGE_REGISTRY}
 endif

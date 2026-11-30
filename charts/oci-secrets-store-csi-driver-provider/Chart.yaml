@@ -10,7 +10,7 @@ description: OCI Vault provider for the Secrets Store CSI driver.
 version: 0.5.1
 type: application
 
-appVersion: "0.10.1"
+appVersion: "v0.5.1"
 kubeVersion: ">=1.30.0-0" # CSI Driver 1.6.0 supports K8S 1.30+
 
 dependencies:
