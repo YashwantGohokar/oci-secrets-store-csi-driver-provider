@@ -7,7 +7,7 @@
 apiVersion: v2
 name: oci-secrets-store-csi-driver-provider
 description: OCI Vault provider for the Secrets Store CSI driver.
-version: 0.5.1
+version: 0.5.2
 type: application
 
 appVersion: "v0.5.1"

@@ -17,8 +17,6 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/build-n-push.yaml
-    with: 
-      IMAGE_REGISTRY: ${{ vars.IMAGE_REGISTRY }}
     secrets: inherit
   image-publish:
     name: Tag image with release tag and push to repo
