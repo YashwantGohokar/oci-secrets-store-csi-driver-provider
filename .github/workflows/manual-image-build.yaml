@@ -1,13 +1,7 @@
 name: Manual Image Build
 
 on:
-  workflow_dispatch:
-    inputs:
-      image_registry:
-        description: "Container registry, for example ghcr.io/YashwantGohokar"
-        required: true
-        type: string
-        default: ghcr.io/YashwantGohokar
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -16,6 +10,4 @@ permissions:
 jobs:
   build:
     uses: ./.github/workflows/build-n-push.yaml
-    with:
-      IMAGE_REGISTRY: ${{ inputs.image_registry }}
     secrets: inherit

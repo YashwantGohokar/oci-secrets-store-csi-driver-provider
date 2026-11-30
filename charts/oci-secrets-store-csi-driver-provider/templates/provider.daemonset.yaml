@@ -1,9 +1,9 @@
 #
 # OCI Secrets Store CSI Driver Provider
-# 
+#
 # Copyright (c) 2022 Oracle America, Inc. and its affiliates.
 # Licensed under the Universal Permissive License v 1.0 as shown at https://oss.oracle.com/licenses/upl/
-# 
+#
 # Daemonset manifest for OCI Vault Provider.
 
 apiVersion: apps/v1

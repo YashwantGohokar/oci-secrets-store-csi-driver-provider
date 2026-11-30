@@ -440,6 +440,13 @@ repository where the workflow runs, converted to lowercase. The build does not
 use the repository's `IMAGE_REGISTRY` Actions variable. Release chart packages
 use the image repository returned by that build.
 
+For chart releases, enable GitHub Pages with **GitHub Actions** as its source in
+the repository settings. Release tags must point to commits on `main`. The release
+workflow initializes `gh-pages` when needed, preserves the existing chart index,
+and deploys the chart site through Pages. It uses the repository's Pages URL
+instead of an `HELM_CHARTS_REPO` Actions variable. Allow release tags to deploy to
+the `github-pages` environment if that environment restricts deployment refs.
+
 For local `make docker-build`, `make docker-push`, or `make print-docker-image-path`,
 set `IMAGE_REGISTRY` explicitly, or set `GITHUB_REPOSITORY_OWNER` to derive the
 same GHCR namespace as CI. For example, after setting `IMAGE_REGISTRY` to your

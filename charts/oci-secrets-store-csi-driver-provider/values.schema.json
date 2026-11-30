@@ -192,7 +192,7 @@
       ],
       "additionalProperties": false
     },
-  
+
     "secrets-store-csi-driver": {
       "description": "Values for Secrets Store CSI driver",
       "type": "object",
