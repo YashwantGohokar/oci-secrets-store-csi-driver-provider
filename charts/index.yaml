@@ -1,0 +1,25 @@
+apiVersion: v1
+entries:
+  oci-secrets-store-csi-driver-provider:
+  - apiVersion: v2
+    appVersion: v0.5.2
+    created: "2026-11-30T12:47:21.965309158Z"
+    dependencies:
+    - condition: secrets-store-csi-driver.install
+      name: secrets-store-csi-driver
+      repository: https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts
+      version: 1.6.0
+    description: OCI Vault provider for the Secrets Store CSI driver.
+    digest: d9010d820ed42b158e7364ac51a4fa8b169a6b3bdc042dd2722f95753dffc516
+    keywords:
+    - oci
+    - secrets-store-csi-driver-provider
+    kubeVersion: '>=1.30.0-0'
+    maintainers:
+    - name: OKE Foundations team
+    name: oci-secrets-store-csi-driver-provider
+    type: application
+    urls:
+    - https://yashwantgohokar.github.io/oci-secrets-store-csi-driver-provider/charts/oci-secrets-store-csi-driver-provider-0.5.2.tgz
+    version: 0.5.2
+generated: "2026-11-30T12:47:21.964238321Z"
